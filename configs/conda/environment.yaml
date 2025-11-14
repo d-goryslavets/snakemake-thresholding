@@ -1,4 +1,4 @@
-name: snakemake-threshold
+name: snakemake-cellpose-2025
 channels:
   - conda-forge
   - bioconda

@@ -1,5 +1,9 @@
 imgs: ['/home/sysbio/snakemake-thresholding/data/ngff_example/my_image']
-label_name: thresholded_layer
-threshold: 500
-min_size: 50
-overwrite: True
+output_dir: 'test_cellpose_janelia'
+models_path: ''
+logging_config: ''
+working_dir: 'test_cellpose_janelia_workdir'
+output_name: 'test_cellpose_janelia_output_name'
+dask_scheduler: ''
+dask_config: ''
+image_subpath: ''
