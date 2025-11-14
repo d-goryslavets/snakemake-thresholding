@@ -1,9 +1,9 @@
-imgs: ['/home/sysbio/snakemake-thresholding/data/ngff_example/my_image']
+image: '/home/sysbio/2022-08-31_originals/donor_id_10865_specimen_id_285041353_subimage_id_292324683.jpg'
 output_dir: 'test_cellpose_janelia'
 models_path: ''
 logging_config: ''
 working_dir: 'test_cellpose_janelia_workdir'
-output_name: 'test_cellpose_janelia_output_name'
+output_name: 'test_cellpose_janelia_output_name.tif'
 dask_scheduler: ''
 dask_config: ''
 image_subpath: ''

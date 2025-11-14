@@ -1,7 +1,15 @@
 import os
 from os.path import join, dirname, abspath
 
-IMAGES = config['imgs'] # image list specified through the parameters.yaml config file
+# IMAGES = config['imgs']
+# sample name = basename without extension
+# IMAGE_MAP = {
+#     os.path.splitext(os.path.basename(p))[0]: p
+#     for p in IMAGES
+# }
+# SAMPLES = list(IMAGE_MAP.keys())
+
+# print(IMAGES)
 LOGDIR = 'log-test' # directory with logs
 
 print(workflow.basedir) # the directory where the Snakefile is located
@@ -9,7 +17,7 @@ print(workflow.basedir) # the directory where the Snakefile is located
 bin_dir = join(dirname(workflow.basedir), 'bin') # directory with executables
 print(bin_dir)
 
-print(config['working_dir'])
+print(config)
 
 def check_make(directory):
     os.makedirs(directory, exist_ok=True)
@@ -19,19 +27,20 @@ def check_make(directory):
 # this invokes the execution of the thresholding rule which runs the fractal module
 rule main:
     input:
-        expand(f"{config['working_dir']}/{sample}", sample=IMAGES)
+        expand('{workdir}/{output_name}', output_name=config['output_name'], workdir=config['working_dir'])
 
 rule cellpose:
     input:
-        image = '{sample}'
+        # image = lambda wildcards: IMAGE_MAP[wildcards.sample]
+        image = config['image']
     output:
-        output_segmentation_results = expand(f"{config['working_dir']}/{{sample}}") 
+        "{workdir}/{output_name}"
     container:
-        "janeliascicomp/cellpose:3.1.0-dask2025.1.0-py12"
+        "docker://janeliascicomp/cellpose:2.2.3-dask2023.10.1-py11"
     params:
         output_dir = config['output_dir'],
         input_image_subpath_arg = f"--input-subpath {config['image_subpath']}" if config['image_subpath'] else '',
-        set_models_path = f"models_fullpath=$(readlink {config['models_path']}) && mkdir -p ${{models_fullpath}} && export CELLPOSE_LOCAL_MODELS_PATH=${{models_fullpath}}" if config['models_path'] else '',
+        set_models_path = f"models_fullpath={config['models_path']} && mkdir -p ${{models_fullpath}} && export CELLPOSE_LOCAL_MODELS_PATH=${{models_fullpath}}" if config['models_path'] else '',
         logging_config_arg = f"--logging-config {config['logging_config']}" if config['logging_config'] else '',
         models_path_arg = f"--models-models ${{models_fullpath}}" if config['models_path'] else '',
         working_dir_arg = config['working_dir'] if config['working_dir'] else config['output_dir'],
@@ -40,14 +49,14 @@ rule cellpose:
         dask_config_arg = f"--dask-config {config['dask_config']}" if config['dask_config'] else '',
         args = '', # TODO: accept extra args from CLI
         output_name_noext = os.path.splitext(config['output_name'])[0],
-        output_name_ext = os.path.splitext(config['output_name'])[1][:1],
+        output_name_ext = os.path.splitext(config['output_name'])[1][1:],
     shell:
         """
-        input_image_fullpath=$(readlink {input.image})
+        input_image_fullpath={input.image}
         # create the output directory using the canonical name
-        output_fullpath=$(readlink {params.output_dir})
+        output_fullpath={params.output_dir}
         mkdir -p ${{output_fullpath}}
-        working_fullpath=$(readlink {params.working_dir_arg})
+        working_fullpath={params.working_dir_arg}
         mkdir -p ${{working_fullpath}}
         if [[ "{params.output_image_name}" == "" ]]; then
             full_outputname=${{output_fullpath}}
@@ -55,16 +64,6 @@ rule cellpose:
             full_outputname="${{output_fullpath}}/{params.output_image_name}"
         fi
         {params.set_models_path}
-        echo "Run: " \
-            python /opt/scripts/cellpose/main_distributed_cellpose.py \
-            -i ${{input_image_fullpath}} {params.input_image_subpath_arg} \
-            -o ${{full_outputname}} \
-            --working-dir ${{working_fullpath}} \
-            {params.models_path_arg} \
-            {params.dask_scheduler_arg} \
-            {params.dask_config_arg} \
-            {params.logging_config_arg} \
-            {params.args}
 
         python /opt/scripts/cellpose/main_distributed_cellpose.py \
             -i ${{input_image_fullpath}} {params.input_image_subpath_arg} \
@@ -80,14 +79,5 @@ rule cellpose:
         for sr in $(ls ${{output_fullpath}} | grep "{params.output_name_noext}.*{params.output_name_ext}") ; do
             output_segmentation_results+=("${{output_fullpath}}/${{sr}}")
         done
-
-        cellpose_version=$(python /opt/scripts/cellpose/main_distributed_cellpose.py \
-                            --version | \
-                            grep "cellpose version" | \
-                            sed "s/cellpose version:\\s*//")
-        echo "Cellpose version: ${{cellpose_version}}"
-        cat <<-END_VERSIONS > versions.yml
-        cellpose: ${{cellpose_version}}
-        END_VERSIONS
         """
 
